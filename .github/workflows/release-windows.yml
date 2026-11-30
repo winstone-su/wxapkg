@@ -9,11 +9,6 @@ on:
 permissions:
   contents: write
 
-# 与 macOS 工作流共用同一个并发组，避免两个平台同时创建/写入同一个 Release
-concurrency:
-  group: release-${{ github.ref_name }}
-  cancel-in-progress: false
-
 jobs:
   build:
     runs-on: windows-latest
@@ -73,6 +68,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    # 两个平台的 publish 共用同一个并发组，串行写入同一个 Release（build 仍然并行）
+    concurrency:
+      group: release-${{ github.ref_name }}
+      cancel-in-progress: false
 
     steps:
       - name: Download artifact
