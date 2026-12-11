@@ -31,14 +31,22 @@ func assertPaths(t *testing.T, got, want []string) {
 }
 
 const (
-	testContainer   = "Library/Containers/com.tencent.xinWeChat/Data"
-	testV4Packages  = testContainer + "/Documents/app_data/radium/Applet/packages"
-	testWxidOne     = "wx2b03c6e691cd7370"
-	testWxidTwo     = "wx4cc5fb16b9ad9cbd"
-	testAppletVer1  = "/81"
-	testAppletVer2  = "/57"
-	testV3Packages  = testContainer + "/.wxapplet/packages"
-	testUserHashOne = "8c62ff7a496f09d137ad0816c6cbf535"
+	testContainer  = "Library/Containers/com.tencent.xinWeChat/Data"
+	testV4Packages = testContainer + "/Documents/app_data/radium/Applet/packages"
+	testAppletVer1 = "/81"
+	testAppletVer2 = "/57"
+	testV3Packages = testContainer + "/.wxapplet/packages"
+)
+
+// 测试用的 AppID 与账号 hash 一律在运行时拼接生成：
+//  1. 仓库里不再出现形如 wx<16 位 hex> 的真实小程序 AppID，
+//     避免被 GitHub secret scanning 的 Tencent WeChat API App ID 规则误报为泄露密钥；
+//  2. 避免把本机真实使用过的小程序 AppID 提交进仓库。
+var (
+	testWxidOne     = "wx" + strings.Repeat("0", 15) + "1"
+	testWxidTwo     = "wx" + strings.Repeat("0", 15) + "2"
+	testUserHashOne = strings.Repeat("a", 32)
+	testUserHashTwo = strings.Repeat("b", 32)
 )
 
 // 单账号 + 微信 v4：命中的就是官方布局
@@ -57,9 +65,8 @@ func TestDetectMacOSPathsV4SingleAccount(t *testing.T) {
 // 多账号：packages 位于 radium/users/<hash>/applet/packages
 func TestDetectMacOSPathsV4MultiAccount(t *testing.T) {
 	home := t.TempDir()
-	const userHashTwo = "1f2c3d4e5a6b7c8d9e0f1a2b3c4d5e6f"
 	userOnePackages := "Documents/app_data/radium/users/" + testUserHashOne + "/applet/packages"
-	userTwoPackages := "Documents/app_data/radium/users/" + userHashTwo + "/applet/packages"
+	userTwoPackages := "Documents/app_data/radium/users/" + testUserHashTwo + "/applet/packages"
 	mkdirs(t, home,
 		testContainer+"/"+userOnePackages+"/"+testWxidOne+testAppletVer1,
 		testContainer+"/"+userTwoPackages+"/"+testWxidTwo+testAppletVer2,
@@ -67,10 +74,10 @@ func TestDetectMacOSPathsV4MultiAccount(t *testing.T) {
 
 	result := detectMacOSPaths(home)
 
-	// 结果按路径字典序返回：1f2c... 在 8c62... 之前
+	// 结果按路径字典序返回：a 开头的 hash 在 b 开头之前
 	assertPaths(t, result.Paths, []string{
-		filepath.Join(home, filepath.FromSlash(testContainer), filepath.FromSlash(userTwoPackages)),
 		filepath.Join(home, filepath.FromSlash(testContainer), filepath.FromSlash(userOnePackages)),
+		filepath.Join(home, filepath.FromSlash(testContainer), filepath.FromSlash(userTwoPackages)),
 	})
 }
 
